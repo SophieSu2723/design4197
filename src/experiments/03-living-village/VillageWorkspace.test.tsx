@@ -15,6 +15,23 @@ const openDetails = (label: string) => {
   expect(summary.parentElement?.hasAttribute('open')).toBe(true);
 };
 const status = () => screen.getByRole('status', { name: 'Simulation status' }).textContent;
+test('the self-playing demo has its own state and opens the resident inspector on a map click', () => {
+  jest.useFakeTimers();
+  render(<VillageWorkspace />);
+  press('Advance 1 day');
+  expect(status()).toContain('Day 1');
+
+  press('Play demo');
+  expect(screen.getByRole('heading', { name: 'A day in the valley' })).toBeTruthy();
+  press('Select Su on map');
+  const inspector = screen.getByRole('region', { name: 'Su · farmer' });
+  expect(inspector.textContent).toContain('Action state');
+  press('Pause demo');
+  expect(screen.getByRole('button', { name: 'Resume demo' })).toBeTruthy();
+  press('Back to village');
+  expect(status()).toContain('Paused · Day 1');
+});
+
 test('expansion, shop commissioning and storm controls preserve the current run', () => {
   render(<VillageWorkspace />);
   fireEvent.click(screen.getByRole('button', { name: 'Build' }));

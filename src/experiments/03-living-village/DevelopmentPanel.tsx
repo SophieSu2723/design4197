@@ -26,14 +26,17 @@ export default function DevelopmentPanel({ world, onExpand, onBuild, onClimate, 
     <h2 id="village-build-title">Build</h2>
     <div className="village-card">
       <h3>Eastern ridge</h3>
-      {d.expanded ? <p className="village-panel-hint">Open · 60 × 40 m valley</p> : <button onClick={onExpand}>Open eastern ridge</button>}
+      {d.expanded ? <p className="village-panel-hint">Open · 60 × 40 m valley</p> : world.population.autonomousFarm
+        ? <p className="village-panel-hint">The ridge opens when Mina reaches her first east-bank destination.</p>
+        : <button onClick={onExpand}>Open eastern ridge</button>}
     </div>
     <div className="village-card">
       <div className="village-panel-heading"><h3>Community shop</h3><span className="village-state-label">{shopStatus}</span></div>
-      {!d.shop.requested && <button title={!d.expanded ? 'Open the eastern ridge first' : undefined} disabled={!d.expanded} onClick={onBuild}>Commission shop</button>}
+      {!d.shop.requested && world.population.autonomousFarm && <p className="village-panel-hint">Mina will choose a site after exploring the east bank.</p>}
+      {!d.shop.requested && !world.population.autonomousFarm && <button title={!d.expanded ? 'Open the eastern ridge first' : undefined} disabled={!d.expanded} onClick={onBuild}>Commission shop</button>}
       {d.shop.requested && !shopBuilt && <>
         <progress aria-label="Shop construction" max={2} value={d.shop.work} />
-        <p className="village-panel-hint">Su builds in two dry-weather visits.</p>
+        <p className="village-panel-hint">{world.population.autonomousFarm ? 'Mina' : 'Su'} builds in two dry-weather visits.</p>
       </>}
       {shopBuilt && <>
         <dl className="village-supply">

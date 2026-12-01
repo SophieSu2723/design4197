@@ -35,11 +35,20 @@ export function drawDevelopment(root: THREE.Group, world: WorldState) {
       box(3.5, 0.18, 0.2, x, y + 2.65, z + 1.65, '#a08a65');
     }
     if (built) {
-      box(3.4, 2.3, 0.18, x, y + 1.4, z - 1.65, '#c5b48c');
-      for (const dx of [-1.65, 1.65]) box(0.18, 2.3, 3.4, x + dx, y + 1.4, z, '#c5b48c');
-      const roof = box(4.2, 0.25, 4.4, x, y + 2.8, z, d.shop.integrity < 0.55 ? '#705945' : '#66837c');
+      box(3.4, 2.3, 0.18, x, y + 1.4, z - 1.65, '#ebd9af');
+      for (const dx of [-1.65, 1.65]) box(0.18, 2.3, 3.4, x + dx, y + 1.4, z, '#ebd9af');
+      const roof = box(4.2, 0.25, 4.4, x, y + 2.8, z, d.shop.integrity < 0.55 ? '#705945' : '#b86d4c');
       roof.rotation.z = (1 - d.shop.integrity) * 0.22;
       box(3, 1, 0.6, x, y + 0.8, z + 1.1, '#967652');
+      for (let i = 0; i < 8; i++) {
+        const awning = box(.43, .09, 1.3, x - 1.5 + i * .43, y + 2.35, z + 2.24, i % 2 ? '#f0d9aa' : '#899b6a');
+        awning.rotation.x = -.18;
+      }
+      for (const dx of [-1.35, 1.35]) {
+        box(.40, .32, .40, x + dx, y + .32, z + 2.5, '#b47453');
+        box(.33, .28, .39, x + dx, y + .56, z + 2.5, '#8b9a5c');
+      }
+
       for (let i = 0; i < Math.ceil(d.shop.stock / 2); i++) box(0.35, 0.3, 0.35, x - 1 + (i % 4) * 0.6, y + 1.45 + Math.floor(i / 4) * 0.32, z + 1, '#b88e4e');
       if (d.shop.integrity < 0.55) for (let i = 0; i < 4; i++) { const debris = box(1.1, 0.1, 0.2, x + 2.2, terrainHeight(x + 2.2, z + i * 0.4) + 0.2, z + i * 0.4, '#80634b'); debris.rotation.y = i; }
     }

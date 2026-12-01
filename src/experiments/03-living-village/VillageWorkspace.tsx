@@ -1,7 +1,7 @@
 import { Dispatch, SetStateAction, useEffect, useRef, useState } from 'react';
 import FarmView, { CameraView, DragMode } from './rendering/FarmView';
 import {
-  actOnPlot, advanceDay, advanceDays, createWorld, cropStatus, defaultParameters,
+  actOnPlot, advanceDay, advanceDays, createWorld, createLivingWorld, cropStatus, defaultParameters,
   expectedYield, validateParameters, updateEcologyParameters,
 } from './simulation';
 import type { Parameters, WorldState } from './simulation';
@@ -18,9 +18,13 @@ import ExplorationPanel from './ExplorationPanel';
 import DevelopmentPanel from './DevelopmentPanel';
 import ResidentInspector from './ResidentInspector';
 import VillageRecords from './VillageRecords';
+import VillageDemo from './VillageDemo';
+import { VillageAgentStates, VillageConditions } from './VillageDiagnostics';
+import { villagePalettes } from './rendering/palette';
+import type { PaletteName } from './rendering/palette';
 import { bridgeOpen, expandValley, requestShop, tuneStorm, developmentOf } from './development';
 
-type Panel = 'village' | 'development' | 'climate' | 'farm' | 'records';
+type Panel = 'bridge' | 'village' | 'development' | 'climate' | 'farm' | 'records';
 const playbackDays = 30;
 const panels = [['village', 'Village'], ['development', 'Build'], ['climate', 'Climate']] as const;
 const fields: Array<[keyof Parameters, string, number, number, number]> = [
@@ -67,7 +71,7 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
   const [selected, setSelected] = useState(4);
   const [inspectedId, setInspectedId] = useState<VillagerState['id'] | null>(null);
   const [sidebarSection, setSidebarSection] = useState<Panel>('village');
-  const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(!!world.population.autonomousFarm);
   const [remaining, setRemaining] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(4);
@@ -75,6 +79,10 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
   const [showTarget, setShowTarget] = useState(false);
   const [showSoil, setShowSoil] = useState(false);
   const [showTrails, setShowTrails] = useState(true);
+  const [showAgents, setShowAgents] = useState(false);
+  const [showConditions, setShowConditions] = useState(false);
+  const [paletteName, setPaletteName] = useState<PaletteName>('meadow');
+  const [demoOpen, setDemoOpen] = useState(false);
   const [cameraView, setCameraView] = useState<CameraView>('overview');
   const [dragMode, setDragMode] = useState<DragMode>('move');
   const [resetKey, setResetKey] = useState(0);
@@ -87,7 +95,7 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
   const moving = hasUnfinishedRoutine(su) || !!(mina && hasUnfinishedRoutine(mina));
   const arrivalBlocked = mina?.status === 'arriving' || world.population.placementMode;
   const residentWalking = hasUnfinishedRoutine(su) || !!(mina?.status === 'resident' && hasUnfinishedRoutine(mina));
-  const quickAdvanceBlocked = running || arrivalBlocked || residentWalking
+  const quickAdvanceBlocked = world.population.autonomousFarm || running || arrivalBlocked || residentWalking
     || mina?.status === 'resident' || world.landscape.expanded || development.queuedStorm;
   const selectedPlot = world.plots.find(plot => plot.id === selected) ?? world.plots[0];
   const maturePlots = world.plots.filter(plot => cropStatus(plot.crop) === 'Ready').length;
@@ -121,13 +129,13 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
   };
 
   useEffect(() => {
-    if (!moving) return;
+    if (!moving || demoOpen) return;
     const timer = window.setInterval(() => setWorld(w => movePopulation(w, 0.1 * speed)), 100);
     return () => window.clearInterval(timer);
-  }, [moving, setWorld, speed]);
+  }, [moving, setWorld, speed, demoOpen]);
   useEffect(() => { if (arrivalBlocked) setPlaying(false); }, [arrivalBlocked]);
   useEffect(() => {
-    if (!running) return;
+    if (!running || demoOpen) return;
     const timer = window.setInterval(() => {
       const current = worldRef.current, person = current.population.mina;
       if (current.population.placementMode || person?.status === 'arriving') return;
@@ -138,7 +146,7 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
       setRemaining(left => Math.max(0, left - 1));
     }, 500);
     return () => window.clearInterval(timer);
-  }, [running, setWorld]);
+  }, [running, setWorld, demoOpen]);
 
   const invite = () => {
     setPlaying(false);
@@ -164,7 +172,7 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
   const newRun = (parameters: Parameters) => {
     const message = validateParameters(parameters);
     if (message) { setError(message); return; }
-    replaceWorld(createWorld(parameters));
+    replaceWorld(world.population.autonomousFarm ? createLivingWorld(parameters) : createWorld(parameters));
     setDraftSeed(String(parameters.seed));
   };
   const startStudy = (explore: boolean) => {
@@ -184,8 +192,10 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
       onChange={value => setWorld(w => updateEcologyParameters(w, { [key]: value }))} />
   ));
 
+  if (demoOpen) return <VillageDemo paletteName={paletteName} onClose={() => setDemoOpen(false)} />;
+
   return <div className="noise-app village-app">
-    <div className={`village-layout${sidebarHidden ? ' village-layout-wide' : ''}`}>
+    <div data-immersive={!!world.population.autonomousFarm} className={`village-layout${sidebarHidden ? ' village-layout-wide' : ''}`}>
       <aside id="village-controls" ref={sidebarRef} className="village-sidebar" hidden={sidebarHidden} aria-label="Living village controls">
         <nav className="village-panel-tabs" aria-label="Living village sections">
           {panels.map(([panel, label]) => <button key={panel} type="button" aria-pressed={sidebarSection === panel}
@@ -196,7 +206,7 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
             <div className="village-resident-picker" aria-label="Residents">
               <button aria-pressed={inspectedId === 'su'} onClick={() => inspectResident('su')}>Su <small>Farmer</small></button>
               <button aria-pressed={inspectedId === 'mina'} disabled={!mina} onClick={() => inspectResident('mina')}>
-                Mina <small>{mina ? 'Baker' : 'Not here yet'}</small>
+                Mina <small>{mina ? world.population.autonomousFarm ? 'Shopkeeper' : 'Baker' : 'Not here yet'}</small>
               </button>
             </div>
             {mina?.status === 'visiting' && <div className="village-notice"><p>Mina is visiting the farmhouse.</p><button onClick={invite}>Invite Mina</button></div>}
@@ -235,6 +245,12 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
               </dl>}
             </details>
           </>}
+          {sidebarSection === 'bridge' && <section className="village-card">
+            <h2>Footbridge</h2>
+            <p>{bridgeOpen(world) ? 'Open for crossing' : development.bridgeIntegrity < 0.55 ? 'Closed · Storm damage' : 'Closed · High water'}</p>
+            <p className="village-panel-hint">Integrity {Math.round(development.bridgeIntegrity * 100)}%</p>
+            <button onClick={() => openPanel('development')}>Build & repairs</button>
+          </section>}
           {sidebarSection === 'development' && <DevelopmentPanel world={world}
             onExpand={() => { setWorld(w => expandValley(w)); selectCamera('ridge'); }}
             onBuild={() => setWorld(w => requestShop(w))} onClimate={() => openPanel('climate')}
@@ -295,21 +311,21 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
           {sidebarSection === 'farm' && <>
             <div className="village-panel-heading"><h2>Farm</h2><button onClick={() => openPanel('development')}>Back to Build</button></div>
             <p className="village-panel-hint">{maturePlots} of {world.plots.length} plots ready to harvest</p>
-            <div className="village-action-grid">
+            {!world.population.autonomousFarm && <div className="village-action-grid">
               <button disabled={running || !maturePlots} onClick={() => setWorld(w => w.plots.reduce((next, plot) => actOnPlot(next, plot.id, 'harvest'), w))}>Harvest ripe plots</button>
               <button disabled={running || !world.plots.some(plot => !plot.crop || plot.crop.health <= 0)}
                 onClick={() => setWorld(w => w.plots.reduce((next, plot) => !plot.crop || plot.crop.health <= 0
                   ? actOnPlot(actOnPlot(next, plot.id, 'clear'), plot.id, 'plant') : next, w))}>Replant empty or lost crops</button>
-            </div>
+            </div>}
             <section className="village-card" aria-label="Selected plot">
               <h3>Plot {selectedPlot.id + 1} · {cropStatus(selectedPlot.crop)}</h3>
               <label htmlFor="selected-plot-moisture">Soil moisture {percent(selectedPlot.waterMm / world.parameters.soilCapacityMm)}</label>
               <progress id="selected-plot-moisture" aria-label="Selected plot soil moisture" value={selectedPlot.waterMm / world.parameters.soilCapacityMm} max={1} />
               <div className="village-action-grid">
                 <button disabled={running || selectedPlot.waterMm >= world.parameters.soilCapacityMm} onClick={() => setWorld(w => actOnPlot(w, selectedPlot.id, 'water'))}>Water +10 mm</button>
-                {!selectedPlot.crop && <button disabled={running} onClick={() => setWorld(w => actOnPlot(w, selectedPlot.id, 'plant'))}>Plant</button>}
-                {cropStatus(selectedPlot.crop) === 'Ready' && <button disabled={running} onClick={() => setWorld(w => actOnPlot(w, selectedPlot.id, 'harvest'))}>Harvest</button>}
-                {cropStatus(selectedPlot.crop) === 'Dead' && <button disabled={running} onClick={() => setWorld(w => actOnPlot(w, selectedPlot.id, 'clear'))}>Clear dead crop</button>}
+                {!world.population.autonomousFarm && !selectedPlot.crop && <button disabled={running} onClick={() => setWorld(w => actOnPlot(w, selectedPlot.id, 'plant'))}>Plant</button>}
+                {!world.population.autonomousFarm && cropStatus(selectedPlot.crop) === 'Ready' && <button disabled={running} onClick={() => setWorld(w => actOnPlot(w, selectedPlot.id, 'harvest'))}>Harvest</button>}
+                {!world.population.autonomousFarm && cropStatus(selectedPlot.crop) === 'Dead' && <button disabled={running} onClick={() => setWorld(w => actOnPlot(w, selectedPlot.id, 'clear'))}>Clear dead crop</button>}
               </div>
             </section>
             <details className="village-fold">
@@ -336,6 +352,7 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
               title={running ? 'Pause day advance. Current walks can finish.' : 'Play up to 30 days, waiting for walks to finish.'}>
               {running ? 'Pause' : remaining > 0 ? 'Resume' : 'Start Simulation'}
             </button>
+            <button className="village-demo-button" onClick={() => { setPlaying(false); setDemoOpen(true); }}>Play demo</button>
             <button aria-label="Advance 1 day" title="Advance one day after residents finish walking" disabled={running || arrivalBlocked || residentWalking}
               onClick={() => setWorld(w => advanceDay(w))}>+1 Day</button>
             <label className="village-toolbar-field">Speed
@@ -350,6 +367,7 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
             <select aria-label="Camera view" value={cameraView} onChange={e => selectCamera(e.target.value as CameraView)}>
               {cameraView === 'free' && <option value="free">Free view</option>}
               <option value="overview">Whole valley</option><option value="east">East bank</option>
+              <option value="farm">Farm</option><option value="bridge">Bridge</option>
               <option value="ridge" disabled={!world.landscape.expanded}>Ridge & shop</option>
               <option value="su">Follow Su</option><option value="mina" disabled={!mina}>Follow Mina</option>
             </select>
@@ -374,17 +392,25 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
               <label><input type="checkbox" checked={showTrails} onChange={e => setShowTrails(e.target.checked)} /> Walked paths</label>
               <label><input type="checkbox" checked={showTarget} onChange={e => setShowTarget(e.target.checked)} /> Routes & sensing</label>
               <label><input type="checkbox" checked={showSoil} onChange={e => setShowSoil(e.target.checked)} /> Soil moisture</label>
+              <label><input type="checkbox" checked={showConditions} onChange={e => setShowConditions(e.target.checked)} /> Live conditions</label>
+              <label><input type="checkbox" checked={showAgents} onChange={e => setShowAgents(e.target.checked)} /> Agent states</label>
               <label><input type="checkbox" checked={wireframe} onChange={e => setWireframe(e.target.checked)} /> Wireframe</label>
             </div>
           </details>
+          <label className="village-toolbar-field"><span>Palette</span>
+            <select aria-label="Landscape palette" value={paletteName} onChange={e => setPaletteName(e.target.value as PaletteName)}>
+              {Object.entries(villagePalettes).map(([key, palette]) => <option key={key} value={key}>{palette.label}</option>)}
+            </select>
+          </label>
           <button className="village-side-toggle" aria-controls="village-controls" aria-expanded={!sidebarHidden}
             onClick={() => sidebarHidden ? openPanel(sidebarSection) : setSidebarHidden(true)}>{sidebarHidden ? 'Show controls' : 'Hide controls'}</button>
         </div>
-        <div className="village-map-stage">
+        <div className="village-map-stage" data-storm={development.windKph >= 55}>
           <FarmView world={world} selected={sidebarSection === 'farm' && !sidebarHidden ? selected : -1}
             onSelect={id => { setSelected(id); openPanel('farm'); }} selectedResident={inspectedResident?.id}
             onSelectResident={inspectResident} wireframe={wireframe} showTarget={showTarget} showSoil={showSoil}
-            showTrails={showTrails} cameraView={cameraView} dragMode={dragMode}
+            showLandmarkLabels={!world.population.autonomousFarm} showTrails={showTrails} paletteName={paletteName} cameraView={cameraView} dragMode={dragMode}
+            onSelectPlace={place => openPanel(place === 'bridge' ? 'bridge' : 'development')}
             onManualCamera={() => setCameraView('free')} resetKey={resetKey} onPlace={place} />
           <div id="village-map-caption" className="village-map-caption">{world.population.placementMode
             ? 'Click dry ground to place Mina’s home'
@@ -395,6 +421,8 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
               <span className="village-touch-hint">{dragMode === 'move' ? 'Drag to move' : 'Drag to orbit'} · Pinch to zoom</span>
             </>}</div>
           {showSoil && <div className="village-map-key">Soil moisture · Ochre dry · Blue wet</div>}
+          {showConditions && <VillageConditions world={world} />}
+          {showAgents && <VillageAgentStates world={world} onSelect={inspectResident} />}
         </div>
         <footer className="village-map-status">
           <span role="status" aria-label="Simulation status">

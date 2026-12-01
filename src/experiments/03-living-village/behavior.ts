@@ -1,7 +1,7 @@
 import type { WorldEvent, WorldState } from './simulation';
 import { LocationType, Point, recentHarvest, SpatialContext, MemoryPlace, PlaceMemory, routeBetween, routeLength, navigationFor } from './population';
-import { shopOpen, shopDoor, developmentOf } from './development';
-import { isMemoryPlace, EasternPlace, placeNames } from './places';
+import { shopOpen, shopDoor, developmentOf, shopNeedsWork } from './development';
+import { isMemoryPlace, isEasternPlace, EasternPlace, placeNames } from './places';
 import { expeditionOptions, selectExpedition, explorationWeather, explorationRoll, expeditionReason } from './exploration';
 // Phase 3: a resident's day is four seeded, weighted decisions, one per six-hour day part.
 // Placement, weather, farm state and needs change the weights; there is no fixed timetable.
@@ -129,6 +129,23 @@ export function behaviorDay(world: WorldState): WorldState {
   const itinerary = plan.map(a => ({ goal: label(a), destination: a.targetPosition, activity: a }));
   // Night is spent at home: an outing or late bakery work ends with a walk to the door.
   if (plan[3].target !== 'home') itinerary.push({ goal: 'Night · return home', destination: settlement.door, activity: { part: 'evening', goal: 'RETURN_HOME', target: 'home', targetPosition: settlement.door, energy, socialNeed, weights: null } });
+  if (world.population.autonomousFarm && !dangerous) {
+    const discovered = Object.keys(mina.placeMemories ?? {}).some(isEasternPlace);
+    const reachableShop = (shopNeedsWork(world) || shopOpen(world)) &&
+      (Math.hypot(mina.position.x - shopDoor.x, mina.position.z - shopDoor.z) < .05 ||
+        routeBetween(mina.position, shopDoor, settlement.position, nav).length > 0);
+    if (!discovered && explorationWeather(world).allowed && options.length) {
+      const site = options[0];
+      itinerary.unshift({ goal: 'Explore the eastern bank', destination: site.position,
+        activity: { part: 'morning', goal: 'EXPLORE', target: site.id, targetPosition: site.position, energy, socialNeed, weights: null,
+          reason: 'Mina is looking for a dry, reachable place for the community shop.' } });
+    } else if (reachableShop) {
+      const working = shopNeedsWork(world);
+      itinerary.unshift({ goal: working ? developmentOf(world).shop.integrity < 1 ? 'Repair the community shop' : 'Build the community shop' : 'Open the community shop',
+        destination: shopDoor, activity: { part: 'morning', goal: 'WORK', target: 'shop', targetPosition: shopDoor, energy, socialNeed, weights: null,
+          reason: working ? 'Mina can reach the site and conditions are safe for work.' : 'The shop is open and Mina can reach it today.' } });
+    }
+  }
   const events = behaviorEvents(world, plan);
   const nextMina = { ...mina, currentGoal: 'Preparing today’s routine', activity: undefined, destination: undefined, destinationTarget: undefined, taskReason: 'Mina has chosen her activities for today and will start the first one shortly.', routeIssue: undefined, route: [], dwellSeconds: 0, itinerary, energy, socialNeed, explorationReason: plan.find(a => a.goal === 'EXPLORE')?.reason ?? (explorationWeather(world).allowed ? 'Local activities won today’s weighted choices; needs and travel costs still apply.' : explorationWeather(world).reason), recentGoals: [...(mina.recentGoals ?? []), { day: world.day, goals: plan.map(a => a.goal) }].slice(-7) };
   // Stable sort keeps same-time events in insertion order.

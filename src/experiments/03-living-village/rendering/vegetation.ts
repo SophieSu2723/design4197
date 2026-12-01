@@ -1,3 +1,4 @@
+import type { VillagerState } from '../population';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils';
 import type { Ecology, WorldState } from '../simulation';
@@ -11,6 +12,7 @@ export interface VegetationRenderEntry {
   dynamic: boolean;
   windBases?: THREE.Matrix4[];
   fallen?: boolean[];
+  footBend?: Float32Array;
 }
 
 const material = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
@@ -42,17 +44,14 @@ export function grassGeometry() {
 }
 
 function crownGeometry() {
-  // Many small leaf surfaces produce an irregular, open canopy rather than spherical crowns.
   const parts: THREE.BufferGeometry[] = [];
-  let seed = 837;
-  const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-  for (let i = 0; i < 420; i++) {
-    const angle = random() * Math.PI * 2, radius = Math.sqrt(random()) * 1.1;
-    const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
-    const y = 2.1 + random() * 1.35 * Math.sqrt(Math.max(0.05, 1 - radius * radius / 1.3));
-    const leaf = new THREE.CircleGeometry(0.15 + random() * 0.08, 5);
-    leaf.scale(1.25, 0.6, 1); leaf.rotateX(random() * 2); leaf.rotateY(random() * 6.28); leaf.rotateZ(random() * 6.28);
-    leaf.translate(x, y, z); parts.push(leaf);
+  for (let i = 0; i < 8; i++) {
+    const angle = i * 2.4;
+    const radius = i === 0 ? 0 : 0.46 + (i % 3) * 0.17;
+    const lobe = new THREE.SphereGeometry(1, 9, 7);
+    lobe.scale(.65 + (i % 3) * .11, .61 + (i % 2) * .09, .69);
+    lobe.translate(Math.cos(angle) * radius, 2.5 + Math.cos(i * 1.3) * .47, Math.sin(angle) * radius);
+    parts.push(lobe);
   }
   return merge(parts);
 }
@@ -86,7 +85,9 @@ export function updateVegetation(vegetation: VegetationRenderEntry[], ecology: E
   vegetation.forEach(entry => {
     const { mesh, sites, dynamic } = entry;
     const trees = sites[0]?.kind === 'tree';
-    if (trees) { entry.windBases = []; entry.fallen = []; }
+    const respondsToFeet = sites[0]?.kind === 'grass' || sites[0]?.kind === 'flower';
+    if (trees || dynamic) { entry.windBases = []; entry.fallen = []; }
+    if (respondsToFeet && !entry.footBend) entry.footBend = new Float32Array(sites.length);
     sites.forEach((site, i) => {
       const cell = ecology.cells[site.cell];
       transform.position.set(site.x, terrainHeight(site.x, site.z), site.z);
@@ -103,7 +104,7 @@ export function updateVegetation(vegetation: VegetationRenderEntry[], ecology: E
       transform.scale.y *= 1 - wear * 0.8;
       if (dynamic && damage && !damage.fallen) transform.scale.y *= 1 - damage.damage * 0.25;
       transform.updateMatrix(); mesh.setMatrixAt(i, transform.matrix);
-      if (trees) { entry.windBases!.push(transform.matrix.clone()); entry.fallen!.push(!!damage?.fallen); }
+      if (entry.windBases) { entry.windBases.push(transform.matrix.clone()); entry.fallen!.push(!!damage?.fallen); }
       color.set(dynamic ? '#8c805a' : '#ffffff');
       if (dynamic) color.lerp(new THREE.Color('#c0cfab'), cell.vegetationHealth);
       if (wear > 0) color.lerp(new THREE.Color('#9c8560'), wear * 0.65);
@@ -118,12 +119,29 @@ export function updateVegetation(vegetation: VegetationRenderEntry[], ecology: E
 }
 
 const windRotation = new THREE.Matrix4(), windMatrix = new THREE.Matrix4();
-export function animateVegetation(vegetation: VegetationRenderEntry[], windKph: number, time: number) {
+export function animateVegetation(vegetation: VegetationRenderEntry[], windKph: number, time: number, dt: number, su: VillagerState, mina: VillagerState | null) {
+  const walkers = [su, mina].filter(person => person && person.route.length > 0);
+  const rotation = windRotation;
   vegetation.forEach(entry => {
     if (!entry.windBases) return;
     entry.windBases.forEach((base, i) => {
-      const bend = entry.fallen?.[i] ? 0 : (windKph / 120) * (0.08 + Math.sin(time * 3 + entry.sites[i].x) * 0.045);
-      windRotation.makeRotationZ(-bend); windMatrix.multiplyMatrices(base, windRotation); entry.mesh.setMatrixAt(i, windMatrix);
+      if (entry.fallen?.[i]) return;
+      const site = entry.sites[i];
+      const wind = (windKph / 120) * (0.29 + Math.sin(time * 3 + site.x) * 0.1);
+      let foot = 0;
+      if (entry.footBend) {
+        let pressure = 0;
+        for (const person of walkers) {
+          if (!person) continue;
+          const distance = Math.hypot(person.position.x - site.x, person.position.z - site.z);
+          if (distance < 0.75) pressure = Math.max(pressure, (1 - distance / 0.75) * 0.95);
+        }
+        foot = THREE.MathUtils.damp(entry.footBend[i], pressure, pressure > entry.footBend[i] ? 18 : 4, dt);
+        entry.footBend[i] = foot;
+      }
+      rotation.makeRotationZ(-wind - foot);
+      windMatrix.multiplyMatrices(base, rotation);
+      entry.mesh.setMatrixAt(i, windMatrix);
     });
     entry.mesh.instanceMatrix.needsUpdate = true;
   });

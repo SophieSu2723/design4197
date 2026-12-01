@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { createWorld } from './experiments/03-living-village/simulation';
+import { createLivingWorld } from './experiments/03-living-village/simulation';
 import VillageWorkspace from './experiments/03-living-village/VillageWorkspace';
 import NoiseWorkspace from './experiments/01-noise-field/NoiseWorkspace';
 import VoxelWorkspace from './experiments/02-voxel-terrain/VoxelWorkspace';
 import './components/WorkspaceTabs.css';
 
 export default function App() {
-  const [village, setVillage] = useState(() => createWorld());
+  const [village, setVillage] = useState(() => createLivingWorld());
   const [tab, setTab] = useState<'noise' | 'voxel' | 'village'>('village');
   return <div className="workspace-shell">
     <nav className="workspace-tabs" aria-label="Assignment workspaces">

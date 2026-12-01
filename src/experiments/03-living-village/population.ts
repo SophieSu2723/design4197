@@ -1,10 +1,11 @@
 import type { WorldState } from './simulation';
+import { actOnPlot, cropStatus } from './simulation';
 import type { Activity, Goal } from './behavior';
 import { cellIndex, farmPosition, housePosition, riverBed, riverX, terrainHeight } from './landscape';
 import { easternPlaces, isMemoryPlace, isEasternPlace, placeNames, EasternPlace } from './places';
 import { expeditionOptions, explorationWeather, explorationRoll, selectExpedition, expeditionReason } from './exploration';
 import { addFootstep, gridEdgeKey, recoverTrails, Trails, wornTrailCosts } from './trails';
-import { bridgeOpen, deliveryBlock, developmentOf, developmentArrival, farmLoad, shopPosition, shopDoor, shopOpen, shopSupply, workDestination } from './development';
+import { bridgeOpen, deliveryBlock, developmentOf, developmentArrival, farmLoad, shopPosition, shopDoor, shopOpen, shopSupply, workDestination, requestShop, expandValley } from './development';
 import { chooseForagingPatch, foragingRules, isMaturePatch, sensePatches } from './foraging';
 import type { Foraging } from './foraging';
 export interface Point { x: number; z: number }
@@ -21,7 +22,7 @@ export interface VillagerState {
   spatialContext: SpatialContext | null; dwellSeconds?: number; route: Point[]; itinerary: Array<{ goal: string; destination: Point; activity?: Activity; target?: LocationType; reason?: string; deliveryLeg?: DeliveryLeg; forageSite?: string }>;
   destination?: Point; destinationTarget?: LocationType; trailAnchor?: Point; lastPlace?: LocationType; navigationStamp?: string;
   taskReason?: string; routeIssue?: 'interrupted' | 'unreachable';
-  cargoFood?: number; deliveryLeg?: DeliveryLeg;
+  cargoFood?: number; deliveryLeg?: DeliveryLeg; farmCargo?: number;
   wildFood?: number; forageSite?: string;
   bridgeCrossings?: number; explorationReason?: string;
   // Phase 3 behavior (Mina only): social need 0–1, the decision being walked, and the last 7 days of day-part goals.
@@ -33,7 +34,7 @@ export interface PopulationState {
   su: VillagerState; mina: VillagerState | null; randomState: number; lastArrivalCheck: number;
   placementMode: boolean; settlement: { position: Point; door: Point; context: SpatialContext; locations: VillageLocation[] } | null;
   foodReserve: number; harvests: Array<{ day: number; amount: number }>; lastProbability: number;
-  explorationDrive?: number; trails?: Trails;
+  explorationDrive?: number; trails?: Trails; autonomousFarm?: boolean;
   preferWalkedPaths?: boolean; routingTrails?: Trails;
   foraging?: Foraging;
   discoveries?: Array<{ actor: 'su' | 'mina'; place: EasternPlace; day: number }>;
@@ -161,6 +162,15 @@ export function populationDay(world: WorldState): WorldState {
   if (!raining && work) {
     population.su.explorationReason = `${work.goal} takes priority over exploration today. Progress requires reaching the work site.`;
     population.su.itinerary = [{ goal: work.goal, destination: work.position, target: work.target, reason: population.su.explorationReason }, returnHome];
+  } else if (!raining && population.autonomousFarm && (population.su.farmCargo || (!population.su.cargoFood && (deliveryBlock(result) || farmLoad(result) <= 0) && world.plots.some(plot => cropStatus(plot.crop) !== 'Growing')))) {
+    const ready = world.plots.some(plot => cropStatus(plot.crop) === 'Ready');
+    const task = {
+      goal: ready ? 'Harvest ripe crops' : 'Sow the fields', destination: farmGate, target: 'farm' as const,
+      reason: ready ? 'The crops are ripe. Su will collect them on arrival.' : 'There are empty or failed plots to sow.',
+    };
+    const store = { ...returnHome, goal: 'Bring harvest home', reason: 'Su carries the harvest back to the farmhouse reserve.' };
+    population.su = { ...population.su, currentGoal: 'Preparing to work', route: [], destination: undefined,
+      destinationTarget: undefined, taskReason: task.reason, itinerary: population.su.farmCargo ? [store] : [task, ready ? store : returnHome] };
   } else if (!deliveryBlock(result) && developmentOf(result).shop.stock < shopSupply.capacity) {
     const su = population.su;
     const carrying = (su.cargoFood ?? 0) > 0;
@@ -213,10 +223,12 @@ export function movePopulation(world: WorldState, seconds: number): WorldState {
   let trails = world.population.trails ?? {}, discoveries = world.population.discoveries ?? [];
   let development = developmentOf(world);
   let foodReserve = world.population.foodReserve;
+  let { plots, harvested } = world;
+  let harvests = world.population.harvests;
   let foraging = world.population.foraging;
   let growthSites = world.ecology.growthSites;
   const arrivalEvents: WorldState['today'] = [];
-  const currentWorld = (): WorldState => ({ ...world, development, ecology: { ...world.ecology, growthSites }, population: { ...world.population, foodReserve, foraging, trails } });
+  const currentWorld = (): WorldState => ({ ...world, plots, harvested, development, ecology: { ...world.ecology, growthSites }, population: { ...world.population, foodReserve, harvests, foraging, trails } });
   const logForaging = (time: string, description: string) => {
     arrivalEvents.push({ day: world.day, time, type: 'action', actorId: 'su', location: 'forage', description });
   };
@@ -232,6 +244,31 @@ export function movePopulation(world: WorldState, seconds: number): WorldState {
     const target = person.destinationTarget ?? person.activity?.target;
     const destination = person.destination ?? person.activity?.targetPosition;
     if (!destination || distance(person.position, destination) > 0.05 || person.status !== 'resident') return person;
+    if (person.id === 'su' && world.population.autonomousFarm) {
+      if (target === 'farm' && (person.currentGoal === 'Sow the fields' || person.currentGoal === 'Harvest ripe crops')) {
+        const harvesting = person.currentGoal === 'Harvest ripe crops';
+        let updated = currentWorld();
+        for (const plot of plots) {
+          if (harvesting) updated = actOnPlot(updated, plot.id, 'harvest');
+          else if (cropStatus(plot.crop) !== 'Growing' && cropStatus(plot.crop) !== 'Ready') {
+            updated = actOnPlot(actOnPlot(updated, plot.id, 'clear'), plot.id, 'plant');
+          }
+        }
+        const gathered = updated.harvested - harvested;
+        plots = updated.plots;
+        harvested = updated.harvested;
+        if (gathered) person = { ...person, farmCargo: (person.farmCargo ?? 0) + gathered };
+        arrivalEvents.push({ day: world.day, time: 'Arrival', type: 'action', actorId: 'su', location: 'farm',
+          description: harvesting ? `Su harvested ${gathered} food and will carry it home.` : 'Su sowed the empty fields.' });
+      }
+      if (target === 'home' && person.farmCargo) {
+        foodReserve += person.farmCargo;
+        harvests = [...harvests, { day: world.day, amount: person.farmCargo }];
+        arrivalEvents.push({ day: world.day, time: 'Arrival', type: 'action', actorId: 'su', location: 'home',
+          description: `Su stored ${person.farmCargo} harvested food at the farmhouse.` });
+        person = { ...person, farmCargo: 0 };
+      }
+    }
     if (person.id === 'su' && target === 'forage' && person.forageSite && foraging) {
       const key = person.forageSite;
       const known = { ...foraging.known };
@@ -252,7 +289,7 @@ export function movePopulation(world: WorldState, seconds: number): WorldState {
       logForaging('Arrival', `Su brought ${person.wildFood} wild food back to the farm reserve.`);
       person = { ...person, wildFood: 0 };
     }
-    if (person.deliveryLeg || (person.lastPlace !== target && (target === 'shop' || target === 'bridge'))) {
+    if (person.currentGoal !== 'Open the community shop' && (person.deliveryLeg || ((person.lastPlace !== target || (target === 'shop' && person.activity?.goal === 'WORK')) && (target === 'shop' || target === 'bridge')))) {
       const result = developmentArrival(currentWorld(), person, target);
       development = result.development; person = result.actor; foodReserve = result.foodReserve;
       arrivalEvents.push(...result.events);
@@ -306,7 +343,11 @@ export function movePopulation(world: WorldState, seconds: number): WorldState {
   const su = move(world.population.su), mina = world.population.mina ? move(world.population.mina) : null;
   if (su === world.population.su && mina === world.population.mina) return world;
   const newDiscoveries = discoveries.slice((world.population.discoveries ?? []).length);
-  return { ...world, development, ecology: growthSites === world.ecology.growthSites ? world.ecology : { ...world.ecology, growthSites }, population: { ...world.population, su, mina, foodReserve, foraging, trails, discoveries }, today: [...world.today, ...arrivalEvents, ...newDiscoveries.map(d => ({ day: d.day, time: 'Arrival', type: 'population' as const, actorId: d.actor, location: d.place, description: `${d.actor === 'su' ? 'Su' : 'Mina'} reached ${placeNames[d.place]} for the first time.` }))] };
+  const nextWorld = { ...world, plots, harvested, development, ecology: growthSites === world.ecology.growthSites ? world.ecology : { ...world.ecology, growthSites }, population: { ...world.population, su, mina, foodReserve, harvests, foraging, trails, discoveries }, today: [...world.today, ...arrivalEvents, ...newDiscoveries.map(d => ({ day: d.day, time: 'Arrival', type: 'population' as const, actorId: d.actor, location: d.place, description: `${d.actor === 'su' ? 'Su' : 'Mina'} reached ${placeNames[d.place]} for the first time.` }))] };
+  if (world.population.autonomousFarm && !development.shop.requested && newDiscoveries.some(entry => entry.actor === 'mina')) {
+    return requestShop(expandValley(nextWorld));
+  }
+  return nextWorld;
 }
 export const hasUnfinishedRoutine = (person: VillagerState) => !!(person.route.length || person.itinerary.length || (person.dwellSeconds ?? 0) > 0);
 export function inviteMina(world: WorldState): WorldState {

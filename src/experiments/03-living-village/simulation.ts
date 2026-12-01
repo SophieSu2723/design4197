@@ -59,6 +59,11 @@ export function createWorld(parameters: Parameters = defaultParameters): WorldSt
     plots: Array.from({ length: 9 }, (_, id) => ({ ownerId: 'su', id, waterMm: parameters.soilCapacityMm * 0.55,
       drainage: landscape.cells[cellIndex(farmPosition(id).x, farmPosition(id).z)].drainage, crop: { growth: 0, health: 1, stress: 0, age: 0 } })) };
 }
+export function createLivingWorld(parameters: Parameters = defaultParameters): WorldState {
+  const world = createWorld(parameters);
+  return { ...world, population: { ...world.population, autonomousFarm: true },
+    plots: world.plots.map(plot => ({ ...plot, crop: null })) };
+}
 export function expectedYield(crop: Crop | null, p: Parameters): number {
   if (!crop || crop.health <= 0) return 0;
   return Math.floor(p.baseYield * crop.health * (1 - (crop.age ? crop.stress / crop.age : 0)) * p.fertility);

@@ -4,6 +4,7 @@ import { routeLength } from './population';
 import type { VillagerState } from './population';
 import type { WorldState } from './simulation';
 import { followsWornTrail } from './trails';
+import { movementState } from './VillageDiagnostics';
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
@@ -15,7 +16,7 @@ export default function ResidentInspector({ resident, world, onClose }: {
   const { activity, route, routeIssue, destinationTarget, status } = resident;
   const target = destinationTarget ?? activity?.target;
   const destination = target ? placeNames[target] : resident.destination && resident.id === 'mina' ? 'Su’s farmhouse' : '—';
-  const movement = routeIssue ? 'Blocked' : route.length ? 'Walking' : (resident.dwellSeconds ?? 0) > 0 ? 'At destination' : 'Waiting';
+  const movement = movementState(resident);
   const weight = activity?.weights;
   const total = weight ? goals.reduce((sum, goal) => sum + weight[goal], 0) : 0;
   const foraging = world.population.foraging;
@@ -33,7 +34,7 @@ export default function ResidentInspector({ resident, world, onClose }: {
 
   return <section className="resident-inspector" aria-labelledby="resident-inspector-title">
     <header>
-      <h2 id="resident-inspector-title">{resident.name} · {resident.profession}</h2>
+      <h2 id="resident-inspector-title">{resident.name} · {resident.id === 'mina' && world.population.autonomousFarm ? 'shopkeeper' : resident.profession}</h2>
       <button onClick={onClose} aria-label="Close resident inspector">Close</button>
     </header>
     <h3>{resident.currentGoal}</h3>
@@ -43,12 +44,15 @@ export default function ResidentInspector({ resident, world, onClose }: {
       : 'No walkable route to this destination was found.'}</p>}
     <dl className="resident-inspector-facts">
       <div><dt>Destination</dt><dd>{destination}</dd></div>
-      <div><dt>Status</dt><dd>{movement}{route.length > 0 && ` · ${routeLength(resident.position, route).toFixed(1)} m left`}</dd></div>
+      <div><dt>Action state</dt><dd>{movement}{route.length > 0 && ` · ${routeLength(resident.position, route).toFixed(1)} m left`}</dd></div>
+      {resident.itinerary[0] && <div><dt>Next in plan</dt><dd>{resident.itinerary[0].goal}</dd></div>}
+      {!!resident.farmCargo && <div><dt>Harvest carried</dt><dd>{resident.farmCargo}</dd></div>}
       {(resident.deliveryLeg || (resident.cargoFood ?? 0) > 0) && <div><dt>Food carried</dt><dd>{(resident.cargoFood ?? 0).toFixed(1)}</dd></div>}
       {(resident.wildFood ?? 0) > 0 && <div><dt>Wild food carried</dt><dd>{resident.wildFood}</dd></div>}
     </dl>
     <details className="village-fold">
       <summary>Decision details</summary>
+      <p className="village-panel-hint">Residents plan a task, walk to its destination, then act on arrival. A blocked route can interrupt that sequence.</p>
       <dl className="resident-inspector-facts">
         <div><dt>{activity ? 'Energy at choice' : 'Energy'}</dt><dd>{percent(activity?.energy ?? resident.energy)}</dd></div>
         {(activity || resident.socialNeed !== undefined) && <div><dt>{activity ? 'Social need at choice' : 'Social need'}</dt><dd>{percent(activity?.socialNeed ?? resident.socialNeed ?? 0)}</dd></div>}

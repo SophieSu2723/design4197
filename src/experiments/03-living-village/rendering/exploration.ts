@@ -21,7 +21,7 @@ export function createLandmarks(root: THREE.Group, expanded = false) {
     const texture = new THREE.CanvasTexture(canvas);
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
     label.position.y = 2.9; label.scale.set(6.4, 1.4, 1); label.renderOrder = 15; group.add(label); root.add(group);
-    return { place, canvas, texture, ring, previous: '' };
+    return { place, canvas, texture, label, ring, previous: '' };
   });
   return entries;
 }

@@ -1,4 +1,5 @@
 import type { WorldState, Weather, WorldEvent } from './simulation';
+import { isEasternPlace } from './places';
 import type { LocationType, VillagerState } from './population';
 import { extendLandscape, riverX, VegetationSite } from './landscape';
 
@@ -44,8 +45,12 @@ export function expandValley(world: WorldState): WorldState {
   return { ...world, landscape, ecology: { ...world.ecology, cells: [...world.ecology.cells, ...cells] }, development: { ...d, expanded: true, journal: [...d.journal, { day: world.day, text: 'Eastern ridge opened: 20 × 40 m of new land. Existing soil, homes and memories preserved.' }].slice(-12) } };
 }
 export function requestShop(world: WorldState): WorldState {
-  const d = developmentOf(world); if (!d.expanded || d.shop.requested) return world;
-  return { ...world, development: { ...d, shop: { ...d.shop, requested: true }, journal: [...d.journal, { day: world.day, text: 'Community shop commissioned. Su must complete two dry-day work visits.' }].slice(-12) } };
+  const d = developmentOf(world);
+  const minaBuilds = world.population.autonomousFarm;
+  const minaExplored = Object.keys(world.population.mina?.placeMemories ?? {}).some(isEasternPlace);
+  if (!d.expanded || d.shop.requested || (minaBuilds && !minaExplored)) return world;
+  const text = minaBuilds ? 'Mina found a shop site after exploring the east bank.' : 'Community shop commissioned. Su must complete two dry-day work visits.';
+  return { ...world, development: { ...d, shop: { ...d.shop, requested: true }, journal: [...d.journal, { day: world.day, text }].slice(-12) } };
 }
 export function tuneStorm(world: WorldState, patch: Partial<Pick<Development, 'stormChance' | 'windMaxKph' | 'queuedStorm'>>): WorldState {
   if (patch.stormChance !== undefined && (!Number.isFinite(patch.stormChance) || patch.stormChance < 0 || patch.stormChance > 1)) return world;
@@ -98,9 +103,14 @@ export function workDestination(world: WorldState): { target: LocationType; posi
   const d = developmentOf(world);
   if (d.windKph >= 40 || (world.weather?.rainfallMm ?? 0) >= 5) return null;
   if (d.bridgeIntegrity < 1 && world.ecology.riverLevel <= 1.2) return { target: 'bridge', position: bridgeRepairPoint, goal: 'Repair the bridge' };
-  if (d.shop.requested && bridgeOpen(world) && (d.shop.work < 2 || d.shop.integrity < 1)) return { target: 'shop', position: shopDoor, goal: d.shop.integrity < 1 ? 'Repair the community shop' : 'Build the community shop' };
+  if (!world.population.autonomousFarm && shopNeedsWork(world)) return { target: 'shop', position: shopDoor, goal: d.shop.integrity < 1 ? 'Repair the community shop' : 'Build the community shop' };
   return null;
 }
+export const shopNeedsWork = (world: WorldState) => {
+  const d = developmentOf(world);
+  return d.shop.requested && bridgeOpen(world) && d.windKph < 40 && (world.weather?.rainfallMm ?? 0) < 5
+    && (d.shop.work < 2 || d.shop.integrity < 1);
+};
 /** Called only by a completed, distinct arrival. Construction cannot advance from a plan alone. */
 export function developmentArrival(world: WorldState, person: VillagerState, target: LocationType | undefined) {
   let d = developmentOf(world), actor = person;
@@ -132,10 +142,12 @@ export function developmentArrival(world: WorldState, person: VillagerState, tar
       } else if ((person.cargoFood ?? 0) > 0) {
         actor = { ...person, currentGoal: 'Delivery postponed', taskReason: blocked ?? 'The shop shelves are full.' };
       }
-    } else if (person.id === 'su' && d.windKph < 40 && (world.weather?.rainfallMm ?? 0) < 5 && d.shop.lastWorkDay !== world.day && (d.shop.work < 2 || d.shop.integrity < 1)) {
+    } else if (person.id === (world.population.autonomousFarm ? 'mina' : 'su') &&
+      (!world.population.autonomousFarm || person.activity?.goal === 'WORK') &&
+      d.shop.lastWorkDay !== world.day && shopNeedsWork(world)) {
       d.shop.lastWorkDay = world.day;
-      if (d.shop.integrity < 1) { d.shop.integrity = Math.min(1, d.shop.integrity + 0.4); say(`Su repaired the shop to ${Math.round(d.shop.integrity * 100)}% integrity.`); }
-      else { d.shop.work = Math.min(2, d.shop.work + 1); say(d.shop.work === 2 ? 'Su completed the shop. Su can now deliver surplus harvest to its shelves.' : 'Su completed the shop frame: 1 of 2 work visits.'); }
+      if (d.shop.integrity < 1) { d.shop.integrity = Math.min(1, d.shop.integrity + 0.4); say(`${person.name} repaired the shop to ${Math.round(d.shop.integrity * 100)}% integrity.`); }
+      else { d.shop.work = Math.min(2, d.shop.work + 1); say(d.shop.work === 2 ? `${person.name} completed the shop. Su can now deliver surplus harvest to its shelves.` : `${person.name} completed the shop frame: 1 of 2 work visits.`); }
     } else if (shopOpen({ ...world, development: d })) {
       const served = d.shop.stock >= 1;
       d.shop.stock -= served ? 1 : 0; d.shop.served += served ? 1 : 0;
