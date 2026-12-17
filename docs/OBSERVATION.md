@@ -2,6 +2,27 @@
 
 # Reading the simulation
 
+## Memory of the landscape
+
+Choose **Play demo → Scene → Su heads to the bridge** and turn on **Memory**. Then select **Life resumes**. These captures come from the updated site.
+
+![Day 25. Su heads for the closed bridge. A gold line crosses the gap.](images/valley-repair.jpg)
+
+The gold line over the broken bridge is the most useful clue here. It records trips that succeeded earlier. Su's card shows where she is going now. The bridge status tells me whether she can cross.
+
+![Day 28. Mina at the shop after repairs.](images/valley-memory.jpg)
+
+| Retained tracks | Day 25 | Day 28 |
+|---|---:|---:|
+| Su only · orange | 72.0 m | 62.0 m |
+| Mina only · purple | 52.8 m | 82.3 m |
+| Both · gold | 67.9 m | 67.9 m |
+| Fallen trees · × | 43 | 43 |
+
+Did the shared network expand when access returned? Its measured length stayed the same at these two checkpoints. Reusing a stretch can deepen its wear without extending it. The totals alone cannot tell me which individual stretches changed.
+
+The [trail model](../src/experiments/03-living-village/trails.ts) counts each retained pair of endpoints once in either direction. Shared use can happen on different days. A track can change category or fade away, so these numbers measure retained length rather than lifetime walking distance. Thickness shows wear. Each pass adds 0.18 up to 1. After a full unused day, daily recovery multiplies wear by 0.92. Eligible grid steps cost less from 0.30 wear. The [map](../src/experiments/03-living-village/LandscapeMemory.tsx) shows the river schematically.
+
 ## Why did the crossing close?
 
 The [recorded walkthrough](https://drive.google.com/file/d/1r2uJJXRkcl_D0h2p_PhJw-T-ReORgFRX/view?usp=sharing) revisits scenes. I have arranged the frames below by village day. The numbers are observations from this run.

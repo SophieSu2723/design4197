@@ -25,7 +25,7 @@ interface SceneState {
   walkedPaths: THREE.Mesh; landmarks: LandmarkEntries;
   infrastructure: THREE.Group; bridgePlanks: THREE.Mesh[]; bridgeRails: THREE.Group; roofMaterial: THREE.MeshStandardMaterial;
 }
-export type CameraView = 'overview' | 'su' | 'mina' | 'farm' | 'bridge' | 'east' | 'ridge' | 'free';
+export type CameraView = 'overview' | 'su' | 'mina' | 'farm' | 'bridge' | 'east' | 'ridge' | 'shop' | 'free';
 export type DragMode = 'move' | 'orbit';
 function dispose(root: THREE.Object3D) {
   const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>();
@@ -41,6 +41,7 @@ interface FarmViewProps {
   wireframe?: boolean;
   showTarget?: boolean;
   showSoil?: boolean;
+  memory?: boolean;
   showTrails?: boolean;
   showLandmarkLabels?: boolean;
   paletteName?: PaletteName;
@@ -52,7 +53,7 @@ interface FarmViewProps {
   onSelectPlace?: (place: 'bridge' | 'shop') => void;
 }
 
-export default function FarmView({ world, selected, onSelect, selectedResident, onSelectResident, wireframe = false, showTarget = false, showSoil = false, showTrails = true, showLandmarkLabels = true, paletteName = 'meadow', cameraView = 'overview', dragMode = 'move', onManualCamera, resetKey = 0, onPlace, onSelectPlace }: FarmViewProps) {
+export default function FarmView({ world, selected, onSelect, selectedResident, onSelectResident, wireframe = false, showTarget = false, showSoil = false, memory = false, showTrails = true, showLandmarkLabels = true, paletteName = 'meadow', cameraView = 'overview', dragMode = 'move', onManualCamera, resetKey = 0, onPlace, onSelectPlace }: FarmViewProps) {
   const host = useRef<HTMLDivElement>(null), view = useRef<SceneState | null>(null);
   const selectRef = useRef(onSelect); selectRef.current = onSelect;
   const selectResidentRef = useRef(onSelectResident); selectResidentRef.current = onSelectResident;
@@ -97,7 +98,7 @@ export default function FarmView({ world, selected, onSelect, selectedResident, 
       controls.target.copy(lastCamera.current.target);
     }
     controls.update();
-    const ambient = new THREE.HemisphereLight(0xfff0d8, 0x83785d, 1.6);
+    const ambient = new THREE.HemisphereLight(0xfffaf0, 0x91a58d, 1.6);
     scene.add(ambient);
     const light = new THREE.DirectionalLight(0xffefd3, 2.4); light.position.set(-24, 32, 16); light.castShadow = true; light.shadow.mapSize.set(1024, 1024); Object.assign(light.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, far: 90 }); light.shadow.bias = -0.001; scene.add(light);
     const root = new THREE.Group(); scene.add(root);
@@ -276,8 +277,8 @@ export default function FarmView({ world, selected, onSelect, selectedResident, 
       light.color.copy(sunColor.set(paletteRef.current.sun).lerp(stormSun, stormLight));
       light.intensity = 3.05 - stormLight * 2.0;
       ambient.intensity = 2.12 - stormLight * 0.77;
-      haze.near = 108 - stormLight * 42;
-      haze.far = 188 - stormLight * 53;
+      haze.near = Math.max(39, camera.position.distanceTo(controls.target) + 8) - stormLight * 12;
+      haze.far = haze.near + 67 - stormLight * 18;
       if (valleyPlanting.current) {
         valleyPlanting.current.gust.value = wind / 120;
         valleyPlanting.current.clock.value = visualTime;
@@ -350,9 +351,9 @@ export default function FarmView({ world, selected, onSelect, selectedResident, 
   }, [palette, landscape]);
   useEffect(() => {
     const state = view.current; if (!state) return;
-    updateWalkedPaths(state.walkedPaths, world.population.trails ?? {});
+    updateWalkedPaths(state.walkedPaths, world.population.trails ?? {}, memory);
     updateVegetation(state.vegetation, world.ecology, settlement, trailFootprint(world.population.trails ?? {}), world.development);
-  }, [world.population.trails, world.ecology, settlement, landscape, world.development]);
+  }, [world.population.trails, world.ecology, settlement, landscape, world.development, memory]);
   useEffect(() => {
     const state = view.current; if (!state) return;
     dispose(state.infrastructure); state.infrastructure.clear(); drawDevelopment(state.infrastructure, worldRef.current);
@@ -364,7 +365,7 @@ export default function FarmView({ world, selected, onSelect, selectedResident, 
       plank.rotation.z = integrity < 0.9 ? (i % 3 - 1) * (1 - integrity) * 0.35 : 0;
     });
   }, [world.development, world.ecology.riverLevel, landscape]);
-  useEffect(() => { if (view.current) view.current.walkedPaths.visible = showTrails; }, [showTrails, landscape]);
+  useEffect(() => { if (view.current) view.current.walkedPaths.visible = memory || showTrails; }, [memory, showTrails, landscape]);
   useEffect(() => { view.current?.landmarks.forEach(({ label }) => { label.visible = showLandmarkLabels; }); }, [showLandmarkLabels, landscape]);
   useEffect(() => {
     const state = view.current; if (!state) return;
@@ -472,10 +473,11 @@ export default function FarmView({ world, selected, onSelect, selectedResident, 
     state.controls.enableDamping = false;
     state.controls.update();
     const person = cameraView === 'su' ? worldRef.current.population.su : cameraView === 'mina' ? worldRef.current.population.mina : null;
-    if (person) { const { x, z } = person.position; state.controls.target.set(x, walkingHeight(person.position) + 0.6, z); state.camera.position.copy(state.controls.target).add(new THREE.Vector3(10, 15, -13)); }
+    if (person) { const { x, z } = person.position; state.controls.target.set(x, walkingHeight(person.position) + 0.6, z); state.camera.position.copy(state.controls.target).add(new THREE.Vector3(6, 10, 10)); }
     else if (cameraView === 'farm') { state.controls.target.set(-7, 1.5, 2); state.camera.position.set(9, 19, 23); }
-    else if (cameraView === 'bridge') { state.controls.target.set(1, 1.1, 8.2); state.camera.position.set(15, 15, 24); }
-    else if (cameraView === 'ridge') { state.controls.target.set(27, 7, 6); state.camera.position.set(46, 31, 35); }
+    else if (cameraView === 'bridge') { state.controls.target.set(1, 1.1, 8.2); state.camera.position.set(10, 12, 21); }
+    else if (cameraView === 'shop') { state.controls.target.set(23, terrainHeight(25, 9) + 1, 8); state.camera.position.set(29, terrainHeight(25, 9) + 11, 21); }
+    else if (cameraView === 'ridge') { state.controls.target.set(21, 6, 7); state.camera.position.set(30, 20, 24); }
     else if (cameraView === 'east') { state.controls.target.set(12, 2, 5); state.camera.position.set(30, 26, 32); }
     else if (worldRef.current.population.autonomousFarm) { state.controls.target.set(-2.5, 2.7, 1); state.camera.position.set(11, 11, 27); }
     else if (landscape.expanded) { state.controls.target.set(8, 3, 0); state.camera.position.set(52, 42, 52); }

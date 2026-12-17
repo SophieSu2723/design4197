@@ -1,3 +1,4 @@
+import LandscapeMemory from './LandscapeMemory';
 import { Dispatch, SetStateAction, useEffect, useRef, useState } from 'react';
 import FarmView, { CameraView, DragMode } from './rendering/FarmView';
 import {
@@ -76,6 +77,7 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(4);
   const [wireframe, setWireframe] = useState(false);
+  const [memory, setMemory] = useState(false);
   const [showTarget, setShowTarget] = useState(false);
   const [showSoil, setShowSoil] = useState(false);
   const [showTrails, setShowTrails] = useState(true);
@@ -386,6 +388,7 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
             <button aria-pressed={dragMode === 'move'} onClick={() => setDragMode('move')}>Move</button>
             <button aria-pressed={dragMode === 'orbit'} onClick={() => setDragMode('orbit')}>Orbit</button>
           </div>
+          <button aria-pressed={memory} title="Memory of the landscape" onClick={() => setMemory(value => !value)}>Memory</button>
           <details className="village-overlay-menu">
             <summary>Overlays</summary>
             <div>
@@ -406,7 +409,7 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
             onClick={() => sidebarHidden ? openPanel(sidebarSection) : setSidebarHidden(true)}>{sidebarHidden ? 'Show controls' : 'Hide controls'}</button>
         </div>
         <div className="village-map-stage" data-storm={development.windKph >= 55}>
-          <FarmView world={world} selected={sidebarSection === 'farm' && !sidebarHidden ? selected : -1}
+          <FarmView memory={memory} world={world} selected={sidebarSection === 'farm' && !sidebarHidden ? selected : -1}
             onSelect={id => { setSelected(id); openPanel('farm'); }} selectedResident={inspectedResident?.id}
             onSelectResident={inspectResident} wireframe={wireframe} showTarget={showTarget} showSoil={showSoil}
             showLandmarkLabels={!world.population.autonomousFarm} showTrails={showTrails} paletteName={paletteName} cameraView={cameraView} dragMode={dragMode}
@@ -420,6 +423,7 @@ export default function VillageWorkspace({ world: sharedWorld, setWorld: sharedS
                 : 'Drag to orbit · Shift-drag to move · Scroll to zoom'}</span>
               <span className="village-touch-hint">{dragMode === 'move' ? 'Drag to move' : 'Drag to orbit'} · Pinch to zoom</span>
             </>}</div>
+          {memory && <LandscapeMemory world={world} close={() => setMemory(false)} />}
           {showSoil && <div className="village-map-key">Soil moisture · Ochre dry · Blue wet</div>}
           {showConditions && <VillageConditions world={world} />}
           {showAgents && <VillageAgentStates world={world} onSelect={inspectResident} />}

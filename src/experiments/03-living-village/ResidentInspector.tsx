@@ -24,7 +24,7 @@ export default function ResidentInspector({ resident, world, onClose }: {
   const wornSegments = trails ? route.slice(1).filter((point, i) => followsWornTrail(trails, route[i], point)).length : 0;
   const influence = activity?.factors?.filter(factor => factor.multiplier > 1)
     .sort((a, b) => b.multiplier - a.multiplier)[0];
-  const reason = status === 'invited' ? 'Mina is waiting for you to choose a home and bakery site.'
+  const reason = status === 'invited' ? 'Mina is waiting for you to choose a home site.'
     : resident.taskReason ?? activity?.reason
       ?? (activity?.goal === 'RETURN_HOME' && !weight ? 'Mina returns home at the end of the daily routine.'
         : influence ? `${influence.label} made this activity more likely.`

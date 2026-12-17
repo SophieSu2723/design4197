@@ -16,7 +16,7 @@ AI assistance extended to code and written explanations. The [phase briefs](plan
 
 ## Images, models and external material
 
-- The six files named `final-*.jpg` are frames from my [screen recording](https://drive.google.com/file/d/1r2uJJXRkcl_D0h2p_PhJw-T-ReORgFRX/view?usp=sharing). The other study images are earlier app captures. The diagrams summarize rules in the code.
+- The six files named `final-*.jpg` are frames from my [screen recording](https://drive.google.com/file/d/1r2uJJXRkcl_D0h2p_PhJw-T-ReORgFRX/view?usp=sharing). The three `valley-*.jpg` images are browser captures from the updated production build, including the new Memory view. The other study images are earlier app captures. The diagrams summarize rules in the code.
 - The [village rendering code](../src/experiments/03-living-village/rendering/) builds residents, buildings, vegetation and landscape from geometry and materials. I found no imported model or texture packs in this renderer. The default React icons in the public folder are scaffold assets.
 - [*Stardew Valley*](https://www.stardewvalley.net/about/) informed the rhythm of work and community life. Abigail was a visual reference for Mina's purple hair. [Do Ho Suh](https://art21.org/read/conversation-starter-what-details-make-a-home/) informed the treatment of physical traces. The [learning journey](JOURNEY.md) explains how those references became rules.
 - The [noise utility](../src/utils/noise.ts) builds on the [course implementation](https://github.com/jomasan/Procedural-World-Building). The voxel study uses the Three.js marching-cubes lookup table. Its MIT notice is retained in [marchingTables.ts](../src/experiments/02-voxel-terrain/marchingTables.ts).

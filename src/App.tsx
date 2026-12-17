@@ -10,7 +10,7 @@ export default function App() {
   const [tab, setTab] = useState<'noise' | 'voxel' | 'village'>('village');
   return <div className="workspace-shell">
     <nav className="workspace-tabs" aria-label="Assignment workspaces">
-      <span>FIELD / LAB <small>ASSIGNMENT 01</small></span>
+      <span>FIELD / LAB <small>FINAL PROJECT</small></span>
       <button aria-pressed={tab === 'noise'} onClick={() => setTab('noise')}>01 / Noise field</button>
       <button aria-pressed={tab === 'voxel'} onClick={() => setTab('voxel')}>02 / Voxel terrain</button>
       <button aria-pressed={tab === 'village'} onClick={() => setTab('village')}>03 / Living Village</button>

@@ -43,7 +43,21 @@ I had a more serious measurement problem. A log entry named `VISITED_FARM` could
 
 **“Let the simulation play.”** Clicking through days made me the timekeeper. I added continuous playback and a guided sequence that follows the first harvest through a disruption and recovery. I kept the day counter visible so a cut between events is legible.
 
-**“The valley feels murky.”** I used warm roofs and pale controls to separate the buildings and interface from the meadow. During a storm the scene loses colour. In the recording, the wide views still make the residents small and some greens read quite dark. The closer resident cameras help with the first issue. I would next compare the same framing in all three weather states.
+**“The valley feels murky.”** I used warm roofs and pale controls to separate the buildings and interface from the meadow. During a storm the scene loses colour. In the recording, the wide views still make the residents small and some greens read quite dark. I moved the camera closer for individual tasks and framed the opening around the farmhouse, bridge and river bend.
+
+| Earlier valley study | Revised opening |
+|---|---|
+| ![Earlier layout of the village](images/03-village-valley.png) | ![The river leads from the bridge into wooded hills behind the farm](images/valley-opening.jpg) |
+
+The empty slopes around the detailed centre made the valley feel like a board. I used [slope, proximity to water and patches of noise](../src/experiments/03-living-village/rendering/valleyPlanting.ts) to vary the planting beyond the village. The lighter grass separates the tree shadows from the river. These outer groves extend the view. The residents still make decisions inside the simulation grid.
+
+## What the ground remembers
+
+![Day 25. The bridge is closed but the tracks across it remain.](images/valley-repair.jpg)
+
+A line across a broken bridge looks like a routing error. That tension helped me decide what the interface should explain. I kept the resident's current task on the left and put the history of completed steps on the right. I can now read the gold line as evidence that both people have crossed here before.
+
+Between days 25 and 28, Mina's exclusive tracks grew from 52.8 m to 82.3 m. The shared length was 67.9 m in both images. I learned to ask two separate questions. Can the residents reach each other again? Have they worn a new route together? Reopening the bridge answers only the first. [Compare the two captures and the measurement rules](OBSERVATION.md#memory-of-the-landscape).
 
 ![Mina in front of the reopened shop, with fallen trees around it](images/final-shop.jpg)
 

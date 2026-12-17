@@ -45,14 +45,19 @@ export function createDemo(): DemoState {
       if (!before.shop.requested && development.shop.requested) add('exploration', 21, 2, world);
       if (before.shop.work < 2 && development.shop.work === 2) add('construction', 26, 2.4, world);
       if (!before.shop.lastDelivery && development.shop.lastDelivery) add('delivery', 29, 2.4, world);
-      if (seen.has('storm') && !bridgeOpen(previous) && bridgeOpen(world)) add('repair', 17, 2.5, world);
+      if (seen.has('storm') && !bridgeOpen(previous) && bridgeOpen(world)) {
+        const approach = recent.filter(frame => frame.population.su.currentGoal === 'Repair the bridge');
+        add('repair', 0, 2.5, world);
+        const shot = shots[shots.length - 1];
+        if (shot.phase === 'repair' && shot.frames.length === 1) shot.frames = [...approach, world];
+      }
       if (seen.has('repair') && development.bridgeIntegrity === 1 && shopOpen(world) &&
           world.population.mina?.currentGoal === 'Open the community shop' &&
           world.population.mina.destinationTarget === 'shop' && !world.population.mina.route.length) {
         add('resumed', 24, 4.2, world);
       }
       recent.push(world);
-      if (recent.length > 30) recent.shift();
+      if (recent.length > 45) recent.shift();
     }
     if (world.population.mina?.status === 'visiting') {
       world = settleMina(inviteMina(world), { x: -4, z: 4 });

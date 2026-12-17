@@ -352,7 +352,7 @@ export function movePopulation(world: WorldState, seconds: number): WorldState {
 export const hasUnfinishedRoutine = (person: VillagerState) => !!(person.route.length || person.itinerary.length || (person.dwellSeconds ?? 0) > 0);
 export function inviteMina(world: WorldState): WorldState {
   if (world.population.mina?.status !== 'visiting' || residentCount(world) >= populationRules.capacity) return world;
-  return { ...world, population: { ...world.population, placementMode: true, mina: { ...world.population.mina, status: 'invited', currentGoal: 'Waiting for a home / bakery site' } } };
+  return { ...world, population: { ...world.population, placementMode: true, mina: { ...world.population.mina, status: 'invited', currentGoal: 'Waiting for a home site' } } };
 }
 export function cancelInvitation(world: WorldState): WorldState {
   if (!world.population.placementMode || !world.population.mina) return world;
@@ -369,18 +369,18 @@ function access(door: Point, building: Point, candidates: Point[], nav: Navigati
   return null;
 }
 export function inspectPlacement(world: WorldState, p: Point): { error: string; context?: SpatialContext; door?: Point; locations?: VillageLocation[] } {
-  if (!Number.isFinite(p.x) || !Number.isFinite(p.z) || Math.abs(p.x) > 17 || Math.abs(p.z) > 17) return { error: 'Keep the whole bakery inside the valley.' };
+  if (!Number.isFinite(p.x) || !Number.isFinite(p.z) || Math.abs(p.x) > 17 || Math.abs(p.z) > 17) return { error: 'Keep the whole home inside the valley.' };
   if (easternPlaces.some(place => distance(place.position, p) < 4)) return { error: 'Keep the eastern landmarks and their approaches open.' };
   for (const dx of [-1.7, 0, 1.7]) for (const dz of [-1.7, 0, 1.7]) {
     const q = { x: p.x + dx, z: p.z + dz };
     if (!walkable(q) || slope(q) > populationRules.maxSlope || pathDistance(q) < 0.65) return { error: 'Choose gently sloping dry ground clear of the farm, farmhouse, and paths.' };
   }
   const elevations = [-1.35, 1.35].flatMap(dx => [-1.35, 1.35].map(dz => terrainHeight(p.x + dx, p.z + dz)));
-  if (Math.max(...elevations) - Math.min(...elevations) > 0.65) return { error: 'This footprint is too uneven for a bakery.' };
+  if (Math.max(...elevations) - Math.min(...elevations) > 0.65) return { error: 'This footprint is too uneven for a home.' };
   const door = { x: p.x, z: p.z + 2 };
   const nav = navigationFor(world);
   const route = routeBetween(door, farmGate, p, nav), visitorRoute = routeBetween(world.population.mina?.position ?? suDoor, door, p, nav);
-  if (!route.length || !visitorRoute.length) return { error: 'The bakery entrance needs a walkable route to the farm and visitor.' };
+  if (!route.length || !visitorRoute.length) return { error: 'The home entrance needs a walkable route to the farm and visitor.' };
   const local = world.ecology.cells[cellIndex(p.x, p.z)];
   const river = access(door, p, riverBank, nav), path = access(door, p, pathPoints, nav);
   const locations: VillageLocation[] = [{ type: 'home', position: door }, { type: 'bakery', position: { x: door.x + 1, z: door.z } }, { type: 'farm', position: { ...farmGate } }, ...(river ? [{ type: 'river' as const, position: river.point }] : []), ...(path ? [{ type: 'path' as const, position: path.point }] : [])];
@@ -390,6 +390,6 @@ export function settleMina(world: WorldState, p: Point): WorldState {
   const mina = world.population.mina;
   if (!world.population.placementMode || mina?.status !== 'invited' || residentCount(world) >= populationRules.capacity) return world;
   const checked = inspectPlacement(world, p); if (checked.error || !checked.context || !checked.door || !checked.locations) return world;
-  const resident = { ...withRoute(mina, checked.door, 'Move into home / bakery', p, navigationFor(world)), status: 'resident' as const, destinationTarget: 'home' as const, taskReason: 'The chosen home site passed the placement and route checks.', homePosition: { ...p }, spatialContext: checked.context, socialNeed: 0.3, recentGoals: [] };
-  return { ...world, population: { ...world.population, mina: resident, placementMode: false, settlement: { position: { ...p }, door: checked.door, context: checked.context, locations: checked.locations } }, today: [...world.today, { day: world.day, time: '24:00', type: 'population', description: 'Mina settled in the village as a baker.' }] };
+  const resident = { ...withRoute(mina, checked.door, 'Move into home', p, navigationFor(world)), status: 'resident' as const, destinationTarget: 'home' as const, taskReason: 'The chosen home site passed the placement and route checks.', homePosition: { ...p }, spatialContext: checked.context, socialNeed: 0.3, recentGoals: [] };
+  return { ...world, population: { ...world.population, mina: resident, placementMode: false, settlement: { position: { ...p }, door: checked.door, context: checked.context, locations: checked.locations } }, today: [...world.today, { day: world.day, time: '24:00', type: 'population', description: 'Mina settled in the village as a shopkeeper.' }] };
 }

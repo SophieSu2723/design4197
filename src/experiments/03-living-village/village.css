@@ -376,3 +376,25 @@
   border-bottom-color: #c9b491;
 }
 .workspace-shell:has(.village-app) > .workspace-tabs small { color: #675341; }
+
+.village-demo-controls .village-toolbar-field select { width: 32ch; max-width: 65vw; }
+.village-demo-controls { align-items: center; }
+.land-memory {
+  position: absolute; right: 14px; top: 14px; z-index: 4;
+  width: min(290px, 32%); max-height: calc(100% - 112px); overflow: auto;
+  padding: 15px; border-radius: 14px; border: 1px solid #cbb899;
+  color: #443726; background: #fff8e9f5; box-shadow: 0 6px 22px #49371724;
+  font: 14px/1.35 'IBM Plex Sans', sans-serif;
+}
+.land-memory h2 { font: 600 18px/1.25 Georgia,serif; margin: 0 22px 3px 0; }
+.land-memory small { color: #6f5c48; font-size: 12px; }
+.land-memory svg { display: block; margin: 8px auto; width: 100%; max-height: 19vh; }
+.land-memory p { margin: 9px 0 4px; font-size: 13px; }
+.land-memory .trace-key { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; font-size: 12px; }
+.trace-key span { border-top: 4px solid; padding-top: 4px; }
+.trace-key b { display: block; font-variant-numeric: tabular-nums; font-size: 15px; }
+.village-app .land-memory button { position: absolute; top: 7px; right: 7px; font-size: 17px; padding: 2px 7px; }
+@media(max-width: 800px) {
+  .land-memory { width: min(280px, 75%); max-height: 55%; }
+  .village-demo-stage:has(.land-memory) .village-demo-inspector { display:none; }
+}

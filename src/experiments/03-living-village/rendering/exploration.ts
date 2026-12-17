@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { easternPlaces } from '../places';
 import { terrainHeight, riverX } from '../landscape';
 import { walkingHeight, bridgeZ } from '../population';
-import { Trails } from '../trails';
+import { Trails, traceColors, traceOwner } from '../trails';
 
 export function createLandmarks(root: THREE.Group, expanded = false) {
   const entries = easternPlaces.filter(p => expanded || !p.extension).map(place => {
@@ -39,14 +39,20 @@ export function updateLandmarks(entries: LandmarkEntries, su: boolean[], mina: b
   });
 }
 
-export function updateWalkedPaths(mesh: THREE.Mesh, trails: Trails) {
+export function updateWalkedPaths(mesh: THREE.Mesh, trails: Trails, memory = false) {
+  const material = mesh.material as THREE.MeshStandardMaterial;
+  material.depthTest = !memory;
+  material.depthWrite = !memory;
+  material.transparent = memory;
+  material.opacity = memory ? .92 : 1;
+  mesh.renderOrder = memory ? 8 : 0;
   const vertices: number[] = [], colors: number[] = [], indices: number[] = [];
-  Object.values(trails).forEach(({ a, b, wear }) => {
+  Object.values(trails).forEach(({ a, b, wear, su, mina }) => {
     // Footsteps on the timber bridge are counted, but do not expose soil.
-    if (Math.abs((a.z + b.z) / 2 - bridgeZ) < 0.8 && Math.abs((a.x + b.x) / 2 - riverX(bridgeZ)) < 5) return;
+    if (!memory && Math.abs((a.z + b.z) / 2 - bridgeZ) < 0.8 && Math.abs((a.x + b.x) / 2 - riverX(bridgeZ)) < 5) return;
     const length = Math.hypot(b.x - a.x, b.z - a.z); if (length < 0.02) return;
-    const half = 0.08 + wear * 0.24, px = -(b.z - a.z) / length * half, pz = (b.x - a.x) / length * half;
-    const color = new THREE.Color('#657253').lerp(new THREE.Color('#c4a476'), wear), start = vertices.length / 3;
+    const half = memory ? .11 + wear * .22 : 0.08 + wear * 0.24, px = -(b.z - a.z) / length * half, pz = (b.x - a.x) / length * half;
+    const color = memory ? new THREE.Color(traceColors[traceOwner(su, mina)]).multiplyScalar(.7 + wear * .45) : new THREE.Color('#657253').lerp(new THREE.Color('#c4a476'), wear), start = vertices.length / 3;
     for (let j = 0; j <= 4; j++) {
       const x = a.x + (b.x - a.x) * j / 4, z = a.z + (b.z - a.z) * j / 4;
       for (const side of [-1, 1]) { const q = { x: x + side * px, z: z + side * pz }; vertices.push(q.x, walkingHeight(q) + 0.055, q.z); colors.push(color.r, color.g, color.b); }

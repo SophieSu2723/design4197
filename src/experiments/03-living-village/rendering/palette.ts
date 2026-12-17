@@ -1,8 +1,8 @@
 export const villagePalettes = {
   meadow: {
-    label: 'Sunlit valley', sky: '#e4eee5', sun: '#ffebc6', water: '#4b9b90',
-    dry: '#d3cf93', wet: '#9fb676', stone: '#ded0b1', shore: '#d1c197',
-    canopy: '#93ac65', grass: '#b5b979', shrub: '#8c9e60', flower: '#e5b282', roof: '#bd6748',
+    label: 'Sunlit valley', sky: '#c6e5f6', sun: '#fff1d2', water: '#41aaa9',
+    dry: '#d6d88b', wet: '#79b574', stone: '#ded0b1', shore: '#d1c197',
+    canopy: '#609653', grass: '#9dc963', shrub: '#719d59', flower: '#ffb66d', roof: '#d56b42',
   },
   honey: {
     label: 'Honey light', sky: '#f2e6cb', sun: '#ffe6aa', water: '#59a5ab',

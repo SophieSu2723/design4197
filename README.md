@@ -13,9 +13,15 @@ Su lives beside a field. Mina works across the river. A bridge connects their ro
 
 ## Where to start
 
-Choose **Play demo** for a guided run. Select **Debug view** and watch Su's destination change when the bridge closes. For the clearest comparison, use **Scene** to move between *The bridge goes out*, *Su heads to the bridge* and *Life resumes*.
+Choose **Play demo** for a guided run. **Debug view** starts on. Watch Su's destination change when the bridge closes. For the clearest comparison, use **Scene** to move between *The bridge goes out*, *Su heads to the bridge* and *Life resumes*.
 
 Choose **Back to village → Start Simulation** to run the world yourself. Drag to pan, scroll to zoom and click a resident to inspect a task. Under **Show controls → Climate**, queue a storm or adjust the rain. Changes take effect on the next simulated day and keep the village's history. Refreshing the page starts over.
+
+## Memory of the landscape
+
+![Day 28. Recorded paths around the community shop, with the valley map on the right.](docs/images/valley-memory.jpg)
+
+Open **Memory** in either mode. Orange marks Su’s tracks, purple marks Mina’s and gold marks stretches both have walked. In *Life resumes*, 67.9 m of the surviving tracks are shared. [Read the map and compare two days](docs/OBSERVATION.md#memory-of-the-landscape). The recorded walkthrough predates this view.
 
 ## Reading guide
 
@@ -23,7 +29,7 @@ Choose **Back to village → Start Simulation** to run the world yourself. Drag 
 |---|---|
 | [01 · Learning journey](docs/JOURNEY.md) | How a terrain study became a question about home, what failed and how critique changed the final interaction. |
 | [02 · Rules of the valley](docs/SYSTEMS.md) | Terrain, water, growth, arrival, route costs and the boundary between generated events and staged inputs. |
-| [03 · Reading the simulation](docs/OBSERVATION.md) | Six debug layers, a reproducible storm intervention and three recorded states of the crossing. |
+| [03 · Reading the simulation](docs/OBSERVATION.md) | The landscape memory map, six debug layers, a reproducible storm intervention and three recorded states of the crossing. |
 | [04 · Credits and disclosure](docs/CREDITS.md) | My design decisions, AI assistance, borrowed code, visual references and image provenance. |
 | [Earlier studio notebook](docs/STUDIO_NOTEBOOK.md) | Original noise and voxel studies, early interface captures and the historical placement experiment. |
 | [Voxel notes](docs/VOXEL_NOTES.md) · [Phase briefs](docs/planning/) | Meshing measurements and the working specifications behind individual experiments. |

@@ -16,7 +16,7 @@ export interface BehaviorInputs { shopDistance?: number; exploration?: { target:
 export const dayParts: DayPart[] = ['morning', 'midday', 'afternoon', 'evening'];
 export const goals: Goal[] = ['REST', 'WORK', 'VISIT_FARM', 'VISIT_RIVER', 'WALK', 'RETURN_HOME', 'EXPLORE', 'SHOP'];
 export const goalTargets: Record<Goal, LocationType> = { REST: 'home', WORK: 'bakery', VISIT_FARM: 'farm', VISIT_RIVER: 'river', WALK: 'path', RETURN_HOME: 'home', EXPLORE: 'clearing', SHOP: 'shop' };
-export const goalNames: Record<Goal, string> = { REST: 'Rest at home', WORK: 'Bakery work', VISIT_FARM: 'Visit Su’s farm', VISIT_RIVER: 'Visit the river', WALK: 'Walk the path', RETURN_HOME: 'Return home', EXPLORE: 'Explore the eastern bank', SHOP: 'Visit the community shop' };
+export const goalNames: Record<Goal, string> = { REST: 'Rest at home', WORK: 'Prepare shop supplies', VISIT_FARM: 'Visit Su’s farm', VISIT_RIVER: 'Visit the river', WALK: 'Walk the path', RETURN_HOME: 'Return home', EXPLORE: 'Explore the eastern bank', SHOP: 'Visit the community shop' };
 export const behaviorRules = {
   base: { REST: 1, WORK: 1.3, VISIT_FARM: 0.9, VISIT_RIVER: 0.7, WALK: 0.7, RETURN_HOME: 1, EXPLORE: 1.4, SHOP: 2 } as Record<Goal, number>,
   time: {
@@ -161,7 +161,7 @@ function behaviorEvents(world: WorldState, plan: Activity[]): WorldEvent[] {
   const events: WorldEvent[] = [];
   if (!plan.some(a => outdoor.includes(a.goal))) return [event(plan[0], '24:00', 'STAYED_HOME', `Mina stayed near home today${rain ? ' while it rained' : ''}.`)];
   const work = plan.filter(a => a.goal === 'WORK');
-  if (work.length) events.push(event(work[0], partTimes[work[0].part], 'WORKED', `Mina worked at the bakery ${when(work.map(a => a.part))}.`));
+  if (work.length) events.push(event(work[0], partTimes[work[0].part], 'WORKED', `Mina planned to prepare supplies at home ${when(work.map(a => a.part))}.`));
   plan.forEach((a, i) => {
     const previous = plan[i - 1];
     if (previous?.goal === a.goal && outdoor.includes(a.goal)) return; // an outing spanning several parts is one event

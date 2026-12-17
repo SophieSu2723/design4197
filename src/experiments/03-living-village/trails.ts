@@ -64,3 +64,6 @@ export function trailFootprint(trails: Trails): Map<string, number> {
   });
   return footprint;
 }
+
+export const traceColors = { su: '#db5424', mina: '#7744be', shared: '#efa800' };
+export const traceOwner = (su: number, mina: number) => su && mina ? 'shared' : su ? 'su' : 'mina';
